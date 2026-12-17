@@ -262,6 +262,52 @@ namespace sc2d
             }
         }
 
+        //--------------------------------------------------------------------------------
+        // Split the edges that grew too long and collapse the ones that became too short
+        void remesh(const double l_min, const double l_max) noexcept
+        {
+            size_t i = 0;
+            while (i < n() && n() < 20000)
+            {
+                if (edge_length(i) <= l_max) { ++i; continue; }
+                const size_t j = next(i);
+                node mid;
+                mid.pos = (nodes[i].pos + nodes[j].pos) * 0.5;
+                mid.momentum = (nodes[i].momentum + nodes[j].momentum) * 0.5;
+                mid.vel = (nodes[i].vel + nodes[j].vel) * 0.5;
+                mid.mass = nodes[i].mass;
+                nodes.insert(nodes.begin() + static_cast<long>(i) + 1, mid);
+                edge_type.insert(edge_type.begin() + static_cast<long>(i) + 1, edge_type[i]);
+                if (material != nullptr)
+                {
+                    rest_length.insert(rest_length.begin() + static_cast<long>(i) + 1, rest_length[i] * 0.5);
+                    rest_length[i] *= 0.5;
+                    rest_inner.insert(rest_inner.begin() + static_cast<long>(i) + 1, rest_inner[i] * 0.5);
+                    rest_inner[i] *= 0.5;
+                }
+                // the index is kept so the first half of the edge is checked again
+            }
+
+            for (size_t k = 0; k < n() && n() > 8;)
+            {
+                const size_t i = k;
+                if (edge_length(i) >= l_min) { ++k; continue; }
+                const size_t j = next(i);
+                nodes[i].pos = (nodes[i].pos + nodes[j].pos) * 0.5;
+                nodes[i].momentum = (nodes[i].momentum + nodes[j].momentum) * 0.5;
+                nodes.erase(nodes.begin() + static_cast<long>(j));
+                if (material != nullptr)
+                {
+                    rest_length[i] += rest_length[j % rest_length.size()];
+                    rest_inner[i] += rest_inner[j % rest_inner.size()];
+                    rest_length.erase(rest_length.begin() + static_cast<long>(j));
+                    rest_inner.erase(rest_inner.begin() + static_cast<long>(j));
+                }
+                edge_type.erase(edge_type.begin() + static_cast<long>(j));
+                if (j == 0) break; // the ring wrapped around
+            }
+        }
+
         // Smallest box that holds the outline
         void aabb(vec2 &lo, vec2 &hi) const noexcept
         {
