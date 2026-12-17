@@ -129,6 +129,36 @@ namespace sc2d
             }
         }
 
+        //--------------------------------------------------------------------------------
+        // Line tension of every edge, plus the spring that holds the whole perimeter
+        void apply_tension_and_perimeter_elasticity() noexcept
+        {
+            if (ctype == nullptr) return;
+
+            if (ctype->target_isoperimetric_ratio > 0.0)
+                target_perimeter = std::sqrt(ctype->target_isoperimetric_ratio * std::max(area, 1e-300));
+
+            double extra = 0.0;
+            perimeter_energy = 0.0;
+            if (ctype->area_elasticity_modulus > 0.0 && target_perimeter > 0.0)
+            {
+                const double x = perimeter / target_perimeter - 1.0;
+                extra = (ctype->area_elasticity_modulus / target_perimeter) * x;
+                perimeter_energy = 0.5 * ctype->area_elasticity_modulus * x * x;
+            }
+
+            tension_energy = 0.0;
+            for (size_t i = 0; i < n(); ++i)
+            {
+                const double gamma = ctype->type_of(edge_type[i]).surface_tension + extra;
+                if (gamma == 0.0) continue;
+                const vec2 t = edge_vector(i).normalized();
+                nodes[i].force += t * gamma;
+                nodes[next(i)].force -= t * gamma;
+                tension_energy += gamma * edge_length(i);
+            }
+        }
+
         // Smallest box that holds the outline
         void aabb(vec2 &lo, vec2 &hi) const noexcept
         {
