@@ -108,6 +108,14 @@ namespace sc2d
             return std::max(0.0, std::min(1.0, (p - a).dot(ab) / len2));
         }
 
+        // Which side a cell shows to the body that touches it
+        static int type_from_neighbour(const int neighbour_kind) noexcept
+        {
+            if (neighbour_kind == LUMEN) return 0;        // apical
+            if (neighbour_kind == EPITHELIAL) return 1;   // lateral
+            return 2;                                     // basal, the ECM or a wall
+        }
+
         void apply(body &a, const size_t ni, body &b, const size_t ei) noexcept
         {
             node &nd = a.nodes[ni];
@@ -128,6 +136,21 @@ namespace sc2d
             // The ECM and the walls enclose the cells, so their outward normal looks the other way
             if ((a.kind == EPITHELIAL || a.kind == LUMEN) && (b.kind == ECM_BODY || b.kind == STATIC_BODY))
                 adhesive = !adhesive;
+
+            // Label the side of the cell that was met
+            if (!fixed_types_ && b.kind == EPITHELIAL && b.ctype != nullptr)
+            {
+                const int want = type_from_neighbour(a.kind);
+                if (!(free_basal_ && want == 1 && b.edge_type[ei] == 0))
+                    if (want < static_cast<int>(b.ctype->edge_types.size())) b.edge_type[ei] = want;
+            }
+            if (!fixed_types_ && a.kind == EPITHELIAL && a.ctype != nullptr)
+            {
+                const size_t ea = facing_edge_of_node(a, ni, -cpa_to_node);
+                const int want = type_from_neighbour(b.kind);
+                if (!(free_basal_ && want == 1 && a.edge_type[ea] == 0))
+                    if (want < static_cast<int>(a.ctype->edge_types.size())) a.edge_type[ea] = want;
+            }
 
             const double k_r = strength_repulsion(b, ei);
             const bool lumen_pair = (a.kind == LUMEN || b.kind == LUMEN);
@@ -155,6 +178,14 @@ namespace sc2d
                 max_overlap = std::max(max_overlap, d);
                 contact_length += l_edge;
             }
+        }
+
+        // Of the two edges meeting at the node, the one that looks towards the contact.
+        // Only the label is decided here, never a force.
+        static size_t facing_edge_of_node(const body &a, const size_t ni, const vec2 &towards) noexcept
+        {
+            const size_t e1 = a.prev(ni), e2 = ni;
+            return (a.edge_normal(e1).dot(towards) >= a.edge_normal(e2).dot(towards)) ? e1 : e2;
         }
 
         static double strength_repulsion(const body &b, const size_t ei) noexcept
