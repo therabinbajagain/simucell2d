@@ -99,6 +99,36 @@ namespace sc2d
 
         void reset_forces() noexcept { for (node &nd : nodes) nd.force.reset(); }
 
+        //--------------------------------------------------------------------------------
+        // Target area follows the growth rate, and never falls below the smallest allowed area
+        void update_target_area(const double dt) noexcept
+        {
+            if (ctype == nullptr) return;
+            target_area += ctype->avg_growth_rate * dt;
+            if (target_area < ctype->min_vol) target_area = ctype->min_vol;
+        }
+
+        // Inner pressure of a cell or of the lumen
+        void update_pressure() noexcept
+        {
+            if (ctype == nullptr || ctype->bulk_modulus <= 0.0 || target_area <= 0.0) { pressure = 0.0; return; }
+            pressure = -ctype->bulk_modulus * std::log(area / target_area);
+            if (pressure > ctype->max_inner_pressure) pressure = ctype->max_inner_pressure;
+            pressure_energy = ctype->bulk_modulus * (area * std::log(area / target_area) - area);
+        }
+
+        // Pressure pushes every edge along its outward normal, shared by its two nodes
+        void apply_pressure() noexcept
+        {
+            if (pressure == 0.0) return;
+            for (size_t i = 0; i < n(); ++i)
+            {
+                const vec2 push = edge_vector(i).perp() * (0.5 * pressure);
+                nodes[i].force += push;
+                nodes[next(i)].force += push;
+            }
+        }
+
         // Smallest box that holds the outline
         void aabb(vec2 &lo, vec2 &hi) const noexcept
         {
