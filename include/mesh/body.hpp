@@ -159,6 +159,48 @@ namespace sc2d
             }
         }
 
+        //--------------------------------------------------------------------------------
+        // Bending resists the turn between two edges that meet at a node
+        void apply_bending() noexcept
+        {
+            if (ctype == nullptr && material == nullptr) return;
+
+            const double max_angle = (ctype != nullptr ? ctype->bending_max_angle : 180.0) * M_PI / 180.0;
+            bending_energy = 0.0;
+
+            for (size_t i = 0; i < n(); ++i)
+            {
+                const size_t h = prev(i), j = next(i);
+                const double kappa = bending_modulus_at(h, i);
+                if (kappa == 0.0) continue;
+
+                const vec2 u = nodes[i].pos - nodes[h].pos;
+                const vec2 v = nodes[j].pos - nodes[i].pos;
+                const double l1 = u.norm(), l2 = v.norm();
+                if (l1 == 0.0 || l2 == 0.0) continue;
+
+                const double s = std::max(-1.0, std::min(1.0, u.dot(v) / (l1 * l2)));
+                if (std::acos(s) > max_angle) continue;
+
+                const double c = 2.0 * kappa / (l1 + l2);
+                bending_energy += c * (1.0 - s);
+
+                // Gradient of the turn term at fixed edge lengths
+                const vec2 ds_du = v / (l1 * l2) - u * (s / (l1 * l1));
+                const vec2 ds_dv = u / (l1 * l2) - v * (s / (l2 * l2));
+                // Gradient of the prefactor, which depends on the two edge lengths
+                const double dc = -2.0 * kappa / ((l1 + l2) * (l1 + l2));
+                const vec2 dc_du = u.normalized() * dc, dc_dv = v.normalized() * dc;
+
+                const vec2 g_u = dc_du * (1.0 - s) - ds_du * c;
+                const vec2 g_v = dc_dv * (1.0 - s) - ds_dv * c;
+
+                nodes[h].force += g_u;
+                nodes[i].force += g_v - g_u;
+                nodes[j].force -= g_v;
+            }
+        }
+
         // Smallest box that holds the outline
         void aabb(vec2 &lo, vec2 &hi) const noexcept
         {
@@ -178,6 +220,14 @@ namespace sc2d
         }
 
     private:
+        // Bending stiffness seen by the node between two edges
+        double bending_modulus_at(const size_t e1, const size_t e2) const noexcept
+        {
+            if (material != nullptr) return material->B;
+            const double a = ctype->type_of(edge_type[e1]).bending_modulus;
+            const double b = ctype->type_of(edge_type[e2]).bending_modulus;
+            return 0.5 * (a + b);
+        }
     };
 }
 
