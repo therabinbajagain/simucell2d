@@ -8,6 +8,7 @@
 
 #include "../parameters.hpp"
 #include "../vec2.hpp"
+#include "../ecm/edge_laws.hpp"
 
 /*
     A body is one closed outline: an epithelial cell, the lumen, an ECM line or a static
@@ -36,6 +37,8 @@ namespace sc2d
 
         std::vector<node> nodes;
         std::vector<int> edge_type;      // index into the type list of the cell type
+        std::vector<double> rest_length; // ECM: rest length of the edge [m]
+        std::vector<double> rest_inner;  // ECM Maxwell: internal rest length [m]
 
         double area = 0.0;
         double perimeter = 0.0;
@@ -198,6 +201,64 @@ namespace sc2d
                 nodes[h].force += g_u;
                 nodes[i].force += g_v - g_u;
                 nodes[j].force -= g_v;
+            }
+        }
+
+        //--------------------------------------------------------------------------------
+        // Edge springs of an ECM line, with the law given in the deck
+        void apply_edge_laws(const double dt) noexcept
+        {
+            if (material == nullptr) return;
+            const ecm_material &m = *material;
+            spring_energy = 0.0;
+
+            for (size_t i = 0; i < n(); ++i)
+            {
+                const double l0 = rest_length[i];
+                if (l0 <= 0.0) continue;
+                const double l = edge_length(i);
+                if (l == 0.0) continue;
+                const vec2 t = edge_vector(i) / l;
+
+                const double K = ecm::edge_stiffness(m.E, m.h, l0);
+                double f = 0.0;
+
+                if (m.kind == law::Hookean)
+                {
+                    const double x = l - l0;
+                    f = ecm::spring_force(K, x);
+                    spring_energy += ecm::spring_energy(K, x);
+                }
+                else if (m.kind == law::Kvm)
+                {
+                    const double x = l - l0;
+                    const double eta_e = ecm::edge_viscosity(m.eta, m.h, l0);
+                    const double v_rel = (nodes[next(i)].vel - nodes[i].vel).dot(t);
+                    f = ecm::spring_force(K, x) + ecm::kvm_dashpot_force(eta_e, v_rel);
+                    spring_energy += ecm::spring_energy(K, x);
+                    dissipated += ecm::kvm_dashpot_heat(eta_e, v_rel, dt);
+                }
+                else if (m.kind == law::Maxwell)
+                {
+                    const double eta_e = ecm::edge_viscosity(m.eta, m.h, l0);
+                    const double tau = ecm::relaxation_time(eta_e, K);
+                    const auto step = ecm::maxwell_relax(rest_inner[i], l0, 0.0, l, ecm::maxwell_decay(dt, tau), K);
+                    rest_inner[i] = step.rest;
+                    f = ecm::spring_force(K, step.extension);
+                    spring_energy += ecm::spring_energy(K, step.extension);
+                    dissipated += step.heat;
+                }
+                else // Ogden
+                {
+                    const double mu0 = ecm::ogden_mu0_from(m.E, m.nu, m.mu_O);
+                    f = ecm::ogden_edge_force(mu0, m.alpha, m.h, l / l0);
+                    spring_energy += ecm::ogden_edge_energy(mu0, m.alpha, m.h, l0, l / l0);
+                }
+
+                if (m.gamma > 0.0) f += m.gamma;
+
+                nodes[i].force += t * f;
+                nodes[next(i)].force -= t * f;
             }
         }
 
