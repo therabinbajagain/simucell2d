@@ -1,0 +1,124 @@
+#ifndef SIMUCELL2D_BODY_HPP
+#define SIMUCELL2D_BODY_HPP
+
+#include <algorithm>
+#include <cassert>
+#include <string>
+#include <vector>
+
+#include "../parameters.hpp"
+#include "../vec2.hpp"
+
+/*
+    A body is one closed outline: an epithelial cell, the lumen, an ECM line or a static
+    wall. Node i and node i + 1 are the ends of edge i, and the last edge closes the ring.
+    The outline is kept counter clockwise, so the normal of an edge points out of the body.
+*/
+
+namespace sc2d
+{
+    struct node
+    {
+        vec2 pos;
+        vec2 momentum;   // mass times velocity, per metre of depth
+        vec2 force;
+        vec2 vel;        // velocity of the last step, used by the viscous laws
+        double mass = 0.0;
+    };
+
+    class body
+    {
+    public:
+        int id = 0;
+        int kind = EPITHELIAL;
+        const cell_type_parameters *ctype = nullptr; // cells, lumen and walls
+        const ecm_material *material = nullptr;      // ECM lines only
+
+        std::vector<node> nodes;
+        std::vector<int> edge_type;      // index into the type list of the cell type
+
+        double area = 0.0;
+        double perimeter = 0.0;
+        double target_area = 0.0;
+        double target_perimeter = 0.0;
+        double pressure = 0.0;
+
+        double tension_energy = 0.0;
+        double bending_energy = 0.0;
+        double pressure_energy = 0.0;
+        double spring_energy = 0.0;
+        double perimeter_energy = 0.0;
+        double dissipated = 0.0;
+
+        size_t n() const noexcept { return nodes.size(); }
+        size_t next(const size_t i) const noexcept { return (i + 1) % nodes.size(); }
+        size_t prev(const size_t i) const noexcept { return (i + nodes.size() - 1) % nodes.size(); }
+
+        bool is_static() const noexcept { return kind == STATIC_BODY; }
+
+        // Tangent, normal and length of one edge
+        vec2 edge_vector(const size_t i) const noexcept { return nodes[next(i)].pos - nodes[i].pos; }
+        double edge_length(const size_t i) const noexcept { return edge_vector(i).norm(); }
+        vec2 edge_normal(const size_t i) const noexcept { return edge_vector(i).normalized().perp(); }
+
+        //--------------------------------------------------------------------------------
+        // Signed area and perimeter of the outline
+        void update_geometry() noexcept
+        {
+            double a2 = 0.0, per = 0.0;
+            for (size_t i = 0; i < n(); ++i)
+            {
+                const vec2 &p = nodes[i].pos, &q = nodes[next(i)].pos;
+                a2 += p.cross(q);
+                per += (q - p).norm();
+            }
+            area = 0.5 * a2;
+            perimeter = per;
+        }
+
+        // Put the outline counter clockwise so the edge normals point outwards
+        void orient() noexcept
+        {
+            update_geometry();
+            if (area >= 0.0) return;
+            std::reverse(nodes.begin(), nodes.end());
+            std::reverse(edge_type.begin(), edge_type.end());
+            std::rotate(edge_type.begin(), edge_type.begin() + 1, edge_type.end());
+            update_geometry();
+        }
+
+        // Node mass from the mass density and the area, shared equally
+        void update_masses() noexcept
+        {
+            const double total = (material != nullptr)
+                                     ? material->areal_density * perimeter
+                                     : (ctype != nullptr ? ctype->mass_density * area : 0.0);
+            const double m = (n() > 0) ? total / static_cast<double>(n()) : 0.0;
+            for (node &nd : nodes) nd.mass = m;
+        }
+
+        void reset_forces() noexcept { for (node &nd : nodes) nd.force.reset(); }
+
+        // Smallest box that holds the outline
+        void aabb(vec2 &lo, vec2 &hi) const noexcept
+        {
+            lo = hi = nodes[0].pos;
+            for (const node &nd : nodes)
+            {
+                lo.x = std::min(lo.x, nd.pos.x); lo.y = std::min(lo.y, nd.pos.y);
+                hi.x = std::max(hi.x, nd.pos.x); hi.y = std::max(hi.y, nd.pos.y);
+            }
+        }
+
+        vec2 centroid() const noexcept
+        {
+            vec2 c;
+            for (const node &nd : nodes) c += nd.pos;
+            return c / static_cast<double>(n());
+        }
+
+    private:
+    };
+}
+
+#endif
