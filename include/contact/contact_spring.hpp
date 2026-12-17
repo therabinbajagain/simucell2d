@@ -108,6 +108,17 @@ namespace sc2d
             return std::max(0.0, std::min(1.0, (p - a).dot(ab) / len2));
         }
 
+        // Outward direction at the closest point. At a corner the two edges that meet there
+        // are averaged, otherwise a node sitting beyond the end of an edge is read as having
+        // crossed it.
+        static vec2 normal_at(const body &b, const size_t ei, const double t) noexcept
+        {
+            const double eps = 1e-9;
+            if (t <= eps) return (b.edge_normal(b.prev(ei)) + b.edge_normal(ei)).normalized();
+            if (t >= 1.0 - eps) return (b.edge_normal(ei) + b.edge_normal(b.next(ei))).normalized();
+            return b.edge_normal(ei);
+        }
+
         // Which side a cell shows to the body that touches it
         static int type_from_neighbour(const int neighbour_kind) noexcept
         {
@@ -130,7 +141,7 @@ namespace sc2d
 
             const double d = std::sqrt(d2);
             const double l_edge = b.edge_length(ei);
-            const vec2 normal = b.edge_normal(ei);
+            const vec2 normal = normal_at(b, ei, t);
 
             bool adhesive = cpa_to_node.dot(normal) > 0.0;
             // The ECM and the walls enclose the cells, so their outward normal looks the other way
