@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<global_simulation_parameters>
+    <output_mesh_folder_path>../simulation_results/depletion_sweep/lam03.00</output_mesh_folder_path>
+    <initial_geometry>lumen</initial_geometry>
+    <geometry_lumen_radius>8e-06</geometry_lumen_radius>
+    <geometry_with_lumen>1</geometry_with_lumen>
+    <geometry_with_ecm>0</geometry_with_ecm>
+    <fixed_face_types>1</fixed_face_types>
+    <enable_remeshing>1</enable_remeshing>
+    <contact_model_index>0</contact_model_index>
+    <dynamic_model_index>1</dynamic_model_index>
+</global_simulation_parameters>
+<numerical_parameters>
+    <damping_coefficient>0.01</damping_coefficient>
+    <simulation_duration>0.00015</simulation_duration>
+    <sampling_period>2e-06</sampling_period>
+    <time_step>1e-08</time_step>
+    <min_edge_length>3e-07</min_edge_length>
+    <contact_cutoff_adhesion>5e-7</contact_cutoff_adhesion>
+    <contact_cutoff_repulsion>5e-7</contact_cutoff_repulsion>
+    <statistics_period>50</statistics_period>
+</numerical_parameters>
+<cell_types>
+    <cell_type>
+        <cell_type_name>lumen</cell_type_name>
+        <cell_mass_density>1.0e3</cell_mass_density>
+        <cell_bulk_modulus>2500</cell_bulk_modulus>
+        <max_inner_pressure>inf</max_inner_pressure>
+        <avg_growth_rate>-1.2e-06</avg_growth_rate>
+        <target_isoperimetric_ratio>0</target_isoperimetric_ratio>
+        <area_elasticity_modulus>5e-06</area_elasticity_modulus>
+        <min_vol>1e-14</min_vol>
+        <bending_max_angle>180</bending_max_angle>
+        <self_repulsion_strength>1e+10</self_repulsion_strength>
+        <self_contact_cutoff>3e-07</self_contact_cutoff>
+        <face_types>
+            <face_type>
+                <global_face_id>4</global_face_id>
+                <face_type_name>lumen_face</face_type_name>
+                <adherence_strength>0</adherence_strength>
+                <repulsion_strength>5e9</repulsion_strength>
+                <surface_tension>0</surface_tension>
+                <bending_modulus>1.822e-15</bending_modulus>
+            </face_type>
+        </face_types>
+    </cell_type>
+</cell_types>
