@@ -27,13 +27,7 @@ if not os.path.exists(binary):
 
 deck = os.path.abspath(args.deck)
 start = time.time()
-proc = subprocess.Popen([binary, deck], cwd=args.build, stdout=subprocess.PIPE,
-                        stderr=subprocess.STDOUT, text=True, bufsize=1)
-out_folder = None
-for raw in proc.stdout:
-    line = raw.rstrip()
-    print(line, flush=True)
-proc.wait()
+proc = subprocess.run([binary, deck], cwd=args.build)
 elapsed = time.time() - start
 print("wall time %.1f s, exit code %d" % (elapsed, proc.returncode))
 
