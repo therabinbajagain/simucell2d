@@ -200,6 +200,21 @@ namespace sc2d
                         q = q * (1.0 + p.geometry_seed_amplitude * std::cos(p.geometry_seed_mode * phi));
                     }
                 out.push_back(make_body(lum, id++, ring));
+
+                // A matrix ring around the lumen with no cells between, which loads the
+                // matrix by the lumen pressure alone and so tests its law directly
+                if (p.geometry_with_ecm && !p.ecm_bodies.empty())
+                {
+                    auto b = make_body(lum, id++, circle(vec2(0.0, 0.0), p.geometry_lumen_radius + p.geometry_ecm_gap, target_edge));
+                    b->ctype = nullptr;
+                    b->material = &p.ecm_bodies.front();
+                    b->kind = ECM_BODY;
+                    b->edge_type.assign(b->n(), 0);
+                    fill_rest_lengths(*b, p.ecm_bodies.front().prestretch);
+                    if (!p.ecm_bodies.front().bending_rest_flat) b->capture_rest_turn();
+                    b->update_masses();
+                    out.push_back(b);
+                }
             }
             else if (p.initial_geometry == "single")
             {

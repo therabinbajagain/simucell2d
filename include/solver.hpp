@@ -105,6 +105,8 @@ namespace sc2d
                 b->update_geometry();
                 b->update_target_area(p_.time_step);
                 b->update_pressure();
+                // A matrix ring can be loaded directly by a pressure that rises in time
+                if (b->material != nullptr && b->material->inflation_rate != 0.0) b->pressure = b->material->inflation_rate * time_;
                 b->apply_pressure();
                 b->apply_tension_and_perimeter_elasticity();
                 b->apply_bending();

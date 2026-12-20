@@ -240,6 +240,7 @@ namespace sc2d
                 m.growth_viscosity = num(one_ecm, "growth_viscosity", m.growth_viscosity);
                 m.growth_homeostatic = num(one_ecm, "growth_homeostatic", m.growth_homeostatic);
                 m.growth_only = flag(one_ecm, "growth_only", m.growth_only);
+                m.inflation_rate = num(one_ecm, "inflation_rate", m.inflation_rate);
 
                 // The bending modulus is the thin plate value times the multiplier, unless the
                 // multiplier is minus one, which means the deck gives the modulus itself

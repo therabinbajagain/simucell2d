@@ -88,6 +88,7 @@ namespace sc2d
         double growth_viscosity = 0.0;   // growth viscosity [Pa s], 0 = no growth
         double growth_homeostatic = 0.0; // stress the matrix grows towards [Pa]
         bool growth_only = true;         // true = the matrix grows but never shrinks
+        double inflation_rate = 0.0;     // test load: pressure inside a matrix ring, rising at this rate [Pa/s]
         double adherence_strength = 0.0;
         double repulsion_strength = 0.0;
         bool bending_rest_flat = false;
