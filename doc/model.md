@@ -113,7 +113,7 @@ shape it is built in, and neither remodels nor grows afterwards.
 
 | `contact_model_index` | Type | Law |
 |---|---|---|
-| 0 | spring, node against edge | repulsion force $k_r\, \bar l\, d$ on overlap $d$; adhesion pull $k_a\, \bar l\,(d_c/d - 1)$ at separation $d$ inside the cutoff $d_c$, capped at $k_a \bar l$ below half the cutoff ($k_a$ = `adherence_strength`). A force law, not an energy. The junction angle does not follow the tension balance (measured about 130° whatever the tensions) |
+| 0 | spring, node against edge | repulsion force $k_r\, \bar l\, d$ on overlap $d$; adhesion pull $k_a\, \bar l\,(d_c - d)$ at separation $d$ between the hardening distance $d_h$ and the adhesion cutoff $d_c$, and $k_a\, \bar l\, d$ below $d_h$ ($k_a$ [N/m³] = `adherence_strength`; $d_h$ is half the larger of the two contact cutoffs). A force law, not an energy. The junction angle does not follow the tension balance (measured about 130° whatever the tensions) |
 | 2 | coupling, edge to edge | facing edges are tied and share force and mass; tension on a coupled side is $\gamma - w_c$, $w_c$ = `coupled_adhesion_energy` |
 | 3 | adhesion energy | energy below; exact gradient |
 
@@ -155,5 +155,5 @@ the junction of two equal cells satisfies $\cos\theta = 1 - w/(2\gamma)$.
 | $\Pi$ | $p_0 R/\gamma_{ap}$ | lumen pressure over apical tension |
 | $X$ | $E h/\gamma_{ap}$ | matrix stiffness over apical tension |
 | $\Gamma$ | $\gamma_{ap}/(K R_{cell})$ | tension over cell bulk stiffness; $\ln(A/A_0) = -\Gamma$ |
-| $\Lambda_b$ | $(\kappa/\Delta p)^{1/3}/l_{min}$ | bending length in mesh edges; reliable from about 5.5 |
+| $\Lambda_b$ | $(\kappa/\Delta p)^{1/3}/l_{min}$ | bending length in mesh edges. In the depletion sweep the shape agrees across runs over the whole deflation from 7 on; the run at 5.5 differs early ($v$ of 0.9 and 0.75) and agrees only from $v \le 0.6$; at 4 and below the mesh sets the shape |
 | $v$ | $\sqrt{4\pi A}/L$ | reduced area, 1 for a circle |
