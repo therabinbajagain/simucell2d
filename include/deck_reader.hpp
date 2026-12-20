@@ -129,6 +129,7 @@ namespace sc2d
                 p.initial_geometry = str(in, "initial_geometry", "");
                 p.geometry_n_cells = integer(in, "geometry_n_cells", p.geometry_n_cells);
                 p.geometry_lumen_radius = num(in, "geometry_lumen_radius", p.geometry_lumen_radius);
+                p.geometry_slit_half_length = num(in, "geometry_slit_half_length", p.geometry_slit_half_length);
                 p.geometry_cell_height = num(in, "geometry_cell_height", p.geometry_cell_height);
                 p.geometry_ecm_gap = num(in, "geometry_ecm_gap", p.geometry_ecm_gap);
                 p.geometry_with_lumen = flag(in, "geometry_with_lumen", p.geometry_with_lumen);
@@ -138,6 +139,12 @@ namespace sc2d
                 p.enable_remeshing = flag(in, "enable_remeshing", p.enable_remeshing);
                 p.contact_model_index = integer(in, "contact_model_index", p.contact_model_index);
                 p.dynamic_model_index = integer(in, "dynamic_model_index", p.dynamic_model_index);
+                p.coupling_cutoff = num(in, "coupling_cutoff", p.coupling_cutoff);
+                p.adhesion_range = num(in, "adhesion_range", p.adhesion_range);
+                p.enable_division = flag(in, "enable_division", p.enable_division);
+                p.enable_fusion = flag(in, "enable_fusion", p.enable_fusion);
+                p.fusion_distance = num(in, "fusion_distance", p.fusion_distance);
+                p.topology_period = integer(in, "topology_period", p.topology_period);
             }
 
             if (block(txt, "numerical_parameters", 0, in, e))
@@ -172,6 +179,10 @@ namespace sc2d
                     t.area_elasticity_modulus = num(one, "area_elasticity_modulus", t.area_elasticity_modulus);
                     t.min_vol = num(one, "min_vol", t.min_vol);
                     t.bending_max_angle = num(one, "bending_max_angle", t.bending_max_angle);
+                    t.self_repulsion_strength = num(one, "self_repulsion_strength", t.self_repulsion_strength);
+                    t.self_contact_cutoff = num(one, "self_contact_cutoff", t.self_contact_cutoff);
+                    t.avg_division_volume = num(one, "avg_division_volume", t.avg_division_volume);
+                    t.std_division_volume = num(one, "std_division_volume", t.std_division_volume);
 
                     std::string sides;
                     size_t spos = 0, send = 0; std::string side;
@@ -184,6 +195,8 @@ namespace sc2d
                             s.name = str(side, "face_type_name", str(side, "edge_type_name", "apical"));
                             s.global_id = integer(side, "global_face_id", edge_type_id_from_name(s.name));
                             s.surface_tension = num(side, "surface_tension", 0.0);
+                            s.coupled_adhesion_energy = num(side, "coupled_adhesion_energy", 0.0);
+                            s.adhesion_energy = num(side, "adhesion_energy", 0.0);
                             s.bending_modulus = num(side, "bending_modulus", 0.0);
                             s.adherence_strength = num(side, "adherence_strength", 0.0);
                             s.repulsion_strength = num(side, "repulsion_strength", 0.0);
@@ -218,8 +231,13 @@ namespace sc2d
                 m.B_mult = num(one_ecm, "bending_multiplier", m.B_mult);
                 m.gamma = num(one_ecm, "surface_tension", m.gamma);
                 m.adherence_strength = num(one_ecm, "adherence_strength", m.adherence_strength);
+                m.adhesion_energy = num(one_ecm, "adhesion_energy", m.adhesion_energy);
                 m.repulsion_strength = num(one_ecm, "repulsion_strength", m.repulsion_strength);
                 m.bending_rest_flat = flag(one_ecm, "bending_rest_flat", m.bending_rest_flat);
+                m.remodelling_time = num(one_ecm, "remodelling_time", m.remodelling_time);
+                m.growth_viscosity = num(one_ecm, "growth_viscosity", m.growth_viscosity);
+                m.growth_homeostatic = num(one_ecm, "growth_homeostatic", m.growth_homeostatic);
+                m.growth_only = flag(one_ecm, "growth_only", m.growth_only);
 
                 // The bending modulus is the thin plate value times the multiplier, unless the
                 // multiplier is minus one, which means the deck gives the modulus itself
@@ -228,6 +246,8 @@ namespace sc2d
                 if (!(m.E > 0.0)) throw std::runtime_error("an ecm body needs young_modulus > 0");
                 if (!(m.h > 0.0)) throw std::runtime_error("an ecm body needs membrane_thickness > 0");
                 if (!(m.nu > -1.0 && m.nu < 0.5)) throw std::runtime_error("an ecm body needs poisson_ratio in (-1, 0.5)");
+                if (m.remodelling_time < 0.0) throw std::runtime_error("remodelling_time must be >= 0");
+                if (m.growth_viscosity < 0.0) throw std::runtime_error("growth_viscosity must be >= 0");
                 if (m.kind != law::Hookean && m.kind != law::Ogden && !(m.eta > 0.0))
                     throw std::runtime_error("the kelvin-voigt and maxwell laws need membrane_viscosity > 0");
 

@@ -1,6 +1,7 @@
 #ifndef SIMUCELL2D_WRITERS_HPP
 #define SIMUCELL2D_WRITERS_HPP
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -79,7 +80,8 @@ namespace sc2d
             {
                 system_ << "iteration,time,n_bodies,n_nodes,cell_area,lumen_area,lumen_perimeter,"
                            "lumen_shape_ratio,lumen_pressure,tension_energy,bending_energy,spring_energy,"
-                           "pressure_energy,perimeter_energy,dissipated,max_contact_force,max_overlap,contact_length\n";
+                           "pressure_energy,perimeter_energy,dissipated,max_contact_force,max_overlap,contact_length,"
+                           "self_contact_energy,self_contact_penetration\n";
                 per_body_ << "iteration,time,body_id,kind,n_nodes,area,target_area,perimeter,pressure,"
                              "tension_energy,bending_energy,spring_energy\n";
                 system_ << std::setprecision(9);
@@ -90,13 +92,15 @@ namespace sc2d
                        const double max_force, const double max_overlap, const double contact_length)
             {
                 double cell_area = 0.0, lumen_area = 0.0, lumen_per = 0.0, lumen_p = 0.0;
-                double te = 0.0, be = 0.0, se = 0.0, pe = 0.0, le = 0.0, diss = 0.0;
+                double te = 0.0, be = 0.0, se = 0.0, pe = 0.0, le = 0.0, diss = 0.0, sce = 0.0, scp = 0.0;
                 size_t nn = 0;
                 for (const auto &b : bodies)
                 {
                     nn += b->n();
                     te += b->tension_energy; be += b->bending_energy; se += b->spring_energy;
                     pe += b->pressure_energy; le += b->perimeter_energy; diss += b->dissipated;
+                    sce += b->self_contact_energy;
+                    scp = std::max(scp, b->self_contact_max_penetration);
                     if (b->kind == EPITHELIAL) cell_area += b->area;
                     if (b->kind == LUMEN) { lumen_area = b->area; lumen_per = b->perimeter; lumen_p = b->pressure; }
                     per_body_ << iteration << "," << time << "," << b->id << "," << b->kind << "," << b->n() << ","
@@ -107,7 +111,7 @@ namespace sc2d
                 system_ << iteration << "," << time << "," << bodies.size() << "," << nn << "," << cell_area << ","
                         << lumen_area << "," << lumen_per << "," << shape << "," << lumen_p << "," << te << "," << be
                         << "," << se << "," << pe << "," << le << "," << diss << "," << max_force << "," << max_overlap
-                        << "," << contact_length << "\n";
+                        << "," << contact_length << "," << sce << "," << scp << "\n";
                 system_.flush();
                 per_body_.flush();
             }

@@ -34,6 +34,8 @@ namespace sc2d
         std::string name = "apical";
         int global_id = 0;            // 0 apical, 1 lateral, 2 basal, 3 ecm, 4 lumen, 6 static
         double surface_tension = 0.0; // line tension [N/m]
+        double coupled_adhesion_energy = 0.0; // tension taken off a coupled side [N/m]
+        double adhesion_energy = 0.0;         // contact model 3: energy released per unit length of contact [N/m]
         double bending_modulus = 0.0; // [J]
         double adherence_strength = 0.0;
         double repulsion_strength = 0.0;
@@ -51,6 +53,10 @@ namespace sc2d
         double target_isoperimetric_ratio = 0.0; // L^2 / A; a circle is 4 pi. 0 keeps the perimeter of the input outline
         double area_elasticity_modulus = 0.0;    // spring on the perimeter [J]
         double min_vol = 1.0e-18;                // smallest allowed target area [m^2]
+        double self_repulsion_strength = 0.0;    // self contact of the outline [N/m^3], 0 = off
+        double self_contact_cutoff = 0.0;        // distance at which self contact starts to push [m]
+        double avg_division_volume = INF;        // area at which a cell divides [m^2], inf = never
+        double std_division_volume = 0.0;        // spread of that area [m^2]
         double bending_max_angle = 180.0;        // turn angles above this get no bending force [deg]
         std::vector<edge_type_parameters> edge_types;
 
@@ -77,6 +83,11 @@ namespace sc2d
         double B = 0.0;              // bending modulus used [J], resolved from B_mult when that is set
         double B_mult = 1.0;         // multiplier on the thin plate value
         double gamma = 0.0;          // line tension [N/m]
+        double adhesion_energy = 0.0; // contact model 3: energy per unit length of contact with a cell [N/m]
+        double remodelling_time = 0.0;   // turnover time of the rest length [s], 0 = no remodelling
+        double growth_viscosity = 0.0;   // growth viscosity [Pa s], 0 = no growth
+        double growth_homeostatic = 0.0; // stress the matrix grows towards [Pa]
+        bool growth_only = true;         // true = the matrix grows but never shrinks
         double adherence_strength = 0.0;
         double repulsion_strength = 0.0;
         bool bending_rest_flat = false;
@@ -89,6 +100,7 @@ namespace sc2d
         std::string initial_geometry;   // built in generator, used when no outline file is given
         int geometry_n_cells = 12;
         double geometry_lumen_radius = 5.0e-6;
+        double geometry_slit_half_length = 1.0e-5; // half length of the straight part of a slit lumen [m]
         double geometry_cell_height = 5.0e-6;
         double geometry_ecm_gap = 1.0e-6;
         bool geometry_with_lumen = true;
@@ -103,7 +115,13 @@ namespace sc2d
         double contact_cutoff_repulsion = 5.0e-7;
 
         int dynamic_model_index = 0;   // 0 inertia with damping, 1 overdamped
-        int contact_model_index = 0;   // 0 node against edge through springs
+        int contact_model_index = 0;   // 0 node against edge through springs, 2 edge to edge coupling, 3 adhesion energy
+        double adhesion_range = 0.0;   // contact model 3: half width of the adhesion well [m], 0 = the adhesion cutoff
+        double coupling_cutoff = 0.0;  // distance at which two edges couple [m], 0 = the repulsion cutoff
+        bool enable_division = false;  // cells divide once they pass their division area
+        bool enable_fusion = false;    // two cells of the same type fuse where they touch
+        double fusion_distance = 0.0;  // distance below which two outlines fuse [m], 0 = off
+        int topology_period = 100;     // iterations between two checks for division and fusion
         bool fixed_edge_types = false; // true keeps the types read from the input file
         bool free_faces_basal = false; // sides touching nothing are basal instead of apical
         bool enable_remeshing = true;

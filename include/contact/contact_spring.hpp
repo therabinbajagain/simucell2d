@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <stdexcept>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -28,17 +30,19 @@ namespace sc2d
     {
     public:
         contact_spring(const double cutoff_adhesion, const double cutoff_repulsion,
-                       const bool fixed_edge_types, const bool free_faces_basal)
+                       const bool fixed_edge_types, const bool free_faces_basal,
+                       const bool adhesion_enabled = true)
             : cut_a_(cutoff_adhesion), cut_r_(cutoff_repulsion),
               cut_(std::max(cutoff_adhesion, cutoff_repulsion)),
               hardening_(0.5 * std::max(cutoff_adhesion, cutoff_repulsion)),
-              fixed_types_(fixed_edge_types), free_basal_(free_faces_basal) {}
+              fixed_types_(fixed_edge_types), free_basal_(free_faces_basal),
+              adhesion_(adhesion_enabled) {}
 
         double max_force = 0.0;     // largest contact force of the last pass [N per metre of depth]
         double max_overlap = 0.0;   // deepest crossing of the last pass [m]
         double contact_length = 0.0; // total length of the edges found in contact [m]
 
-        void run(std::vector<std::shared_ptr<body>> &bodies) noexcept
+        void run(std::vector<std::shared_ptr<body>> &bodies)
         {
             max_force = 0.0; max_overlap = 0.0; contact_length = 0.0;
             build_grid(bodies);
@@ -66,20 +70,31 @@ namespace sc2d
         }
 
     private:
+        static constexpr long max_cells_ = 20000; // widest domain the grid may cover, in cutoffs
         double cut_a_, cut_r_, cut_, hardening_;
-        bool fixed_types_, free_basal_;
+        bool fixed_types_, free_basal_, adhesion_;
         vec2 origin_;
         std::unordered_map<long long, std::vector<std::pair<size_t, size_t>>> grid_;
 
         long cell_of(const double x) const noexcept { return static_cast<long>(std::floor(x / cut_)); }
         static long long key(const long x, const long y) noexcept { return (static_cast<long long>(x) << 32) ^ (y & 0xffffffffLL); }
 
-        void build_grid(const std::vector<std::shared_ptr<body>> &bodies) noexcept
+        void build_grid(const std::vector<std::shared_ptr<body>> &bodies)
         {
             grid_.clear();
-            vec2 lo = bodies[0]->nodes[0].pos;
+            vec2 lo = bodies[0]->nodes[0].pos, hi = lo;
             for (const auto &b : bodies) for (const node &nd : b->nodes)
-            { lo.x = std::min(lo.x, nd.pos.x); lo.y = std::min(lo.y, nd.pos.y); }
+            {
+                if (!nd.pos.is_finite()) throw std::runtime_error("a node left the domain, the simulation is unstable");
+                lo.x = std::min(lo.x, nd.pos.x); lo.y = std::min(lo.y, nd.pos.y);
+                hi.x = std::max(hi.x, nd.pos.x); hi.y = std::max(hi.y, nd.pos.y);
+            }
+            // A grid over a domain this wide would be a sign that something has already flown
+            // apart, and filling it would use all the memory before any force is computed
+            const double span = std::max(hi.x - lo.x, hi.y - lo.y);
+            if (span > max_cells_ * cut_)
+                throw std::runtime_error("the bodies span " + std::to_string(span) +
+                                         " m, far more than the contact cutoff, the simulation is unstable");
             origin_ = lo - vec2(cut_, cut_);
 
             for (size_t bi = 0; bi < bodies.size(); ++bi)
@@ -165,7 +180,7 @@ namespace sc2d
 
             const double k_r = strength_repulsion(b, ei);
             const bool lumen_pair = (a.kind == LUMEN || b.kind == LUMEN);
-            const double k_a = lumen_pair ? 0.0 : strength_adhesion(b, ei);
+            const double k_a = (lumen_pair || !adhesion_) ? 0.0 : strength_adhesion(b, ei);
 
             double f = 0.0;
             if (adhesive && d < cut_a_ && k_a > 0.0)

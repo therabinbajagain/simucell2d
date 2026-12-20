@@ -23,8 +23,14 @@
 
     Built in geometries, chosen with initial_geometry in the deck:
         single   one round cell
+        lumen    one round lumen on its own
         pair     two round cells side by side
-        cyst     a ring of cells around a lumen, with an ECM line outside when asked for
+        cyst     a ring of cells around a round lumen
+        slit     two facing sheets of cells around a slit lumen, the plane form of a disc
+
+    The cyst and the slit are built the same way: a lumen outline is drawn first, the cells
+    are laid on it as blocks offset outwards, and the ECM line follows outside them. Only the
+    lumen outline differs, a circle or a stadium.
 */
 
 namespace sc2d
@@ -87,6 +93,71 @@ namespace sc2d
             return pts;
         }
 
+
+        //--------------------------------------------------------------------------------
+        // A stadium: two straight sides of half length a joined by half circles of radius r
+        inline std::vector<vec2> stadium(const double a, const double r, const double target_edge)
+        {
+            std::vector<vec2> pts;
+            line(pts, vec2(-a, -r), vec2(a, -r), target_edge);
+            arc(pts, vec2(a, 0.0), r, -M_PI / 2.0, M_PI / 2.0, target_edge);
+            line(pts, vec2(a, r), vec2(-a, r), target_edge);
+            arc(pts, vec2(-a, 0.0), r, M_PI / 2.0, 3.0 * M_PI / 2.0, target_edge);
+            return pts;
+        }
+
+        // Arc length around a closed outline, with the total as the last entry
+        inline std::vector<double> arc_lengths(const std::vector<vec2> &pts)
+        {
+            std::vector<double> s(pts.size() + 1, 0.0);
+            for (size_t i = 0; i < pts.size(); ++i)
+                s[i + 1] = s[i] + (pts[(i + 1) % pts.size()] - pts[i]).norm();
+            return s;
+        }
+
+        // The point at a given arc length, and the outward normal there
+        inline void at_arc(const std::vector<vec2> &pts, const std::vector<double> &s,
+                           double target, vec2 &pos, vec2 &normal)
+        {
+            const double total = s.back();
+            target = std::fmod(std::fmod(target, total) + total, total);
+            size_t i = 0;
+            while (i + 1 < s.size() && s[i + 1] < target) ++i;
+            const size_t j = (i + 1) % pts.size();
+            const double span = std::max(s[i + 1] - s[i], 1e-300);
+            const double w = (target - s[i]) / span;
+            pos = pts[i] + (pts[j] - pts[i]) * w;
+            normal = (pts[j] - pts[i]).normalized().perp();
+        }
+
+        // Points along the outline between two arc positions, spaced by the target edge
+        inline std::vector<vec2> walk(const std::vector<vec2> &pts, const std::vector<double> &s,
+                                      const double from, const double to, const double offset,
+                                      const double target_edge)
+        {
+            const int m = std::max(1, static_cast<int>(std::ceil(std::fabs(to - from) / target_edge)));
+            std::vector<vec2> out;
+            for (int k = 0; k <= m; ++k)
+            {
+                vec2 pos, normal;
+                at_arc(pts, s, from + (to - from) * (static_cast<double>(k) / m), pos, normal);
+                out.push_back(pos + normal * offset);
+            }
+            return out;
+        }
+
+        // One cell as a block laid on a stretch of the lumen outline and offset outwards
+        inline std::vector<vec2> cell_block(const std::vector<vec2> &lumen, const std::vector<double> &s,
+                                            const double from, const double to, const double height,
+                                            const double target_edge)
+        {
+            std::vector<vec2> inner = walk(lumen, s, from, to, 0.0, target_edge);
+            std::vector<vec2> outer = walk(lumen, s, from, to, height, target_edge);
+            std::reverse(outer.begin(), outer.end());
+            inner.insert(inner.end(), outer.begin(), outer.end());
+            return inner;
+        }
+
         //--------------------------------------------------------------------------------
         inline std::vector<std::shared_ptr<body>> build(const global_simulation_parameters &p)
         {
@@ -117,7 +188,12 @@ namespace sc2d
                 return out;
             }
 
-            if (p.initial_geometry == "single")
+            if (p.initial_geometry == "lumen")
+            {
+                if (lum == nullptr) throw std::runtime_error("the deck declares no lumen cell type");
+                out.push_back(make_body(lum, id++, circle(vec2(0.0, 0.0), p.geometry_lumen_radius, target_edge)));
+            }
+            else if (p.initial_geometry == "single")
             {
                 if (epi == nullptr) throw std::runtime_error("the deck declares no epithelial cell type");
                 out.push_back(make_body(epi, id++, circle(vec2(0.0, 0.0), p.geometry_cell_height, target_edge)));
@@ -129,47 +205,62 @@ namespace sc2d
                 out.push_back(make_body(epi, id++, circle(vec2(-r * 0.99, 0.0), r, target_edge)));
                 out.push_back(make_body(epi, id++, circle(vec2(r * 0.99, 0.0), r, target_edge)));
             }
-            else if (p.initial_geometry == "cyst")
+            else if (p.initial_geometry == "cyst" || p.initial_geometry == "slit")
             {
                 if (epi == nullptr) throw std::runtime_error("the deck declares no epithelial cell type");
                 const int nc = std::max(1, p.geometry_n_cells);
-                const double r_in = p.geometry_lumen_radius;
-                const double r_out = r_in + p.geometry_cell_height;
+                const double height = p.geometry_cell_height;
+
+                // The lumen outline the cells are laid on
+                std::vector<vec2> lumen_pts =
+                    (p.initial_geometry == "slit")
+                        ? stadium(p.geometry_slit_half_length, p.geometry_lumen_radius, target_edge)
+                        : circle(vec2(0.0, 0.0), p.geometry_lumen_radius, target_edge);
+                const std::vector<double> s_lumen = arc_lengths(lumen_pts);
+                const double total = s_lumen.back();
                 const double gap = 0.25 * p.min_edge_length; // a thin wedge between two neighbours
 
                 for (int c = 0; c < nc; ++c)
                 {
-                    const double a0 = 2.0 * M_PI * c / nc + gap / r_out;
-                    const double a1 = 2.0 * M_PI * (c + 1) / nc - gap / r_out;
-                    std::vector<vec2> pts;
-                    arc(pts, vec2(0.0, 0.0), r_out, a0, a1, target_edge);
-                    line(pts, vec2(r_out * std::cos(a1), r_out * std::sin(a1)),
-                         vec2(r_in * std::cos(a1), r_in * std::sin(a1)), target_edge);
-                    arc(pts, vec2(0.0, 0.0), r_in, a1, a0, target_edge);
-                    line(pts, vec2(r_in * std::cos(a0), r_in * std::sin(a0)),
-                         vec2(r_out * std::cos(a0), r_out * std::sin(a0)), target_edge);
-                    out.push_back(make_body(epi, id++, pts));
+                    const double from = total * c / nc + 0.5 * gap;
+                    const double to = total * (c + 1) / nc - 0.5 * gap;
+                    out.push_back(make_body(epi, id++, cell_block(lumen_pts, s_lumen, from, to, height, target_edge)));
                 }
 
                 if (p.geometry_with_lumen && lum != nullptr)
-                    out.push_back(make_body(lum, id++, circle(vec2(0.0, 0.0), r_in * 0.98, target_edge)));
+                {
+                    // The lumen sits just inside the apical faces, within the contact cutoff
+                    std::vector<vec2> inner;
+                    for (size_t i = 0; i < lumen_pts.size(); ++i)
+                    {
+                        vec2 pos, normal;
+                        at_arc(lumen_pts, s_lumen, s_lumen[i], pos, normal);
+                        inner.push_back(pos - normal * (0.2 * p.min_edge_length));
+                    }
+                    out.push_back(make_body(lum, id++, inner));
+                }
 
                 if (p.geometry_with_ecm && !p.ecm_bodies.empty())
                 {
-                    auto b = make_body(wall != nullptr ? wall : epi, id++,
-                                       circle(vec2(0.0, 0.0), r_out + p.geometry_ecm_gap, target_edge));
+                    std::vector<vec2> shell = walk(lumen_pts, s_lumen, 0.0, total,
+                                                   height + p.geometry_ecm_gap, target_edge);
+                    shell.pop_back(); // the walk closes the ring, so drop the repeated point
+                    auto b = make_body(wall != nullptr ? wall : epi, id++, shell);
                     b->ctype = nullptr;
                     b->material = &p.ecm_bodies.front();
                     b->kind = ECM_BODY;
                     b->edge_type.assign(b->n(), 0);
                     fill_rest_lengths(*b, p.ecm_bodies.front().prestretch);
+                    // Unless the deck asks for a flat rest state, the matrix is stress free in
+                    // the shape it was built in, as it would be after remodelling
+                    if (!p.ecm_bodies.front().bending_rest_flat) b->capture_rest_turn();
                     b->update_masses();
                     out.push_back(b);
                 }
             }
             else
             {
-                throw std::runtime_error("no input outline file and no known initial_geometry (single, pair, cyst)");
+                throw std::runtime_error("no input outline file and no known initial_geometry (single, lumen, pair, cyst, slit)");
             }
 
             return out;
