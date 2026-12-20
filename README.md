@@ -14,7 +14,36 @@ here in seconds before a three dimensional run that takes hours.
 | ![division](doc/division.png) | **Division.** A cell is cut across its long axis when it reaches its division area. |
 | ![depletion](doc/depletion_sweep_v4_shapes.png) | **Lumen depletion.** A lumen that loses area at fixed perimeter folds into two lobes. |
 
-The energy of each body and every symbol are in [doc/model.md](doc/model.md).
+## The three bodies
+
+Everything in a run is one of three kinds of outline.
+
+| Body | What it is | What acts on it | Main parameters |
+|---|---|---|---|
+| **Cell** | a closed outline with a fixed amount of content | inner pressure, a line tension on each side, bending, contact with its neighbours | `cell_bulk_modulus`, `surface_tension`, `bending_modulus`, `adhesion_energy` |
+| **Lumen** | a fluid pocket enclosed by the cells | inner pressure, optional tension and bending of its boundary | `cell_bulk_modulus`, `avg_growth_rate` (positive fills it, negative depletes it) |
+| **ECM** | a line of thickness `h`, the section of a sheet of matrix | stretching of each edge under one of four laws, bending | `young_modulus`, `membrane_thickness`, `law`, `membrane_viscosity` |
+
+**Cell.** Its pressure rises when its area falls below the target area, $p = -K \ln(A/A_0)$.
+Each side carries its own tension: apical where it faces the lumen, lateral where it faces
+another cell, basal where it faces the matrix. The sides are labelled from what they touch.
+
+**Lumen.** It follows the same pressure law as a cell and never adheres. Lowering its target
+area at a fixed perimeter makes it fold.
+
+**ECM.** Each edge is a spring of stiffness $E h / l_0$. The law decides how it responds:
+
+| `law` | Behaviour |
+|---|---|
+| `hookean` | linear elastic |
+| `ogden` | elastic, stiffening at large stretch |
+| `kvm` | Kelvin-Voigt: elastic with a viscous delay |
+| `maxwell` | stress relaxes over the time $\eta / E$, so the matrix flows under a held load |
+
+Symbols: $K$ bulk modulus, $A$ area, $A_0$ target area, $E$ Young modulus, $h$ matrix
+thickness, $l_0$ rest length of an edge, $\eta$ viscosity.
+
+The full energy of each body and every symbol are in [doc/model.md](doc/model.md).
 
 ## Install
 
@@ -115,3 +144,7 @@ tensions in newton per metre.
   dimensional numbers.
 - The damping coefficient does not carry over from a SimuCell3D parameter file.
 - Contact model 3 (adhesion energy) has been tested on a pair of cells only.
+- The matrix laws are checked on a ring under direct pressure. A matrix loaded through
+  spring contact does not yet reproduce its law, so results with cells pressing on a matrix
+  are provisional.
+- The Kelvin-Voigt law is stable only at very small viscosity.
