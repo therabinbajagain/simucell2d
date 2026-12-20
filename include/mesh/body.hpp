@@ -437,8 +437,14 @@ namespace sc2d
                 }
                 if (material != nullptr)
                 {
-                    rest_length[i] += rest_length[j % rest_length.size()];
-                    rest_inner[i] += rest_inner[j % rest_inner.size()];
+                    // The merged node sits at the middle of the edge that goes, so each of
+                    // the two edges beside it takes over half of that edge's rest length
+                    const size_t h = (i + rest_length.size() - 1) % rest_length.size();
+                    const double half = 0.5 * rest_length[i], half_inner = 0.5 * rest_inner[i];
+                    rest_length[h] += half;
+                    rest_inner[h] += half_inner;
+                    rest_length[i] = half + rest_length[j % rest_length.size()];
+                    rest_inner[i] = half_inner + rest_inner[j % rest_inner.size()];
                     rest_length.erase(rest_length.begin() + static_cast<long>(j));
                     rest_inner.erase(rest_inner.begin() + static_cast<long>(j));
                 }
