@@ -1,70 +1,117 @@
 # simucell2d
 
-A plane section solver for epithelial cells, a fluid lumen and an extracellular matrix
-line. It is a standalone program, written so that the laws, the parameter names and the
-output match the three dimensional code, and so that a ratio chosen there can be tested
-here in seconds instead of hours.
+A small C++ program that computes the shape of cells, a fluid lumen and an extracellular
+matrix (ECM) in a plane section through a tissue. Each body is a closed outline. The
+program moves the outlines until tension, pressure, bending, adhesion and matrix
+elasticity are in balance.
 
-## Model
+It uses the same laws and parameter names as SimuCell3D, so a force balance can be tested
+here in seconds before a three dimensional run that takes hours.
 
-Each body is a closed outline of nodes. Consecutive nodes form an edge, and the outline is
-kept counter clockwise so that the normal of an edge points out of the body.
+| | |
+|---|---|
+| ![cyst](doc/cyst12_relaxation.png) | **Cyst.** Twelve cells around a lumen relax to force balance. |
+| ![division](doc/division.png) | **Division.** A cell is cut across its long axis when it reaches its division area. |
+| ![depletion](doc/depletion_sweep_v4_shapes.png) | **Lumen depletion.** A lumen that loses area at fixed perimeter folds into two lobes. |
 
-| Term | Form | Deck name |
-|---|---|---|
-| Inner pressure | p = -K ln(A / A0), pushed along the outward normal of each edge | `cell_bulk_modulus`, `max_inner_pressure` |
-| Line tension | one tension per side of a cell, acting along the edge | `surface_tension` |
-| Perimeter spring | a spring on the whole outline, towards the target perimeter | `area_elasticity_modulus`, `target_isoperimetric_ratio` |
-| Bending | resists the turn between two edges that meet at a node | `bending_modulus`, `bending_max_angle` |
-| Contact | a node against the edge of another body, repulsion inside, adhesion outside | `repulsion_strength`, `adherence_strength`, `contact_cutoff_*` |
-| ECM line | an edge spring under a Hookean, Kelvin-Voigt, Maxwell or Ogden law | the `<ecm>` block |
-| Polarity | contact labels each side apical, lateral or basal every step | `fixed_face_types`, `free_faces_basal` |
-| Remeshing | edges longer than three times the minimum are split, shorter ones collapse | `min_edge_length` |
+The energy of each body and every symbol are in [doc/model.md](doc/model.md).
 
-The target area follows `avg_growth_rate`, and the sides are labelled from what each edge
-touches: the lumen makes a side apical, another cell lateral, the matrix or a wall basal.
+## Install
 
-## Units
+You need a C++17 compiler and CMake 3.16 or newer. Python 3 is only needed for the
+scripts, and ParaView only to look at the results.
 
-The model is a section of unit depth, so every energy is an energy per metre of depth and
-every force is a force per metre of depth.
-
-| Symbol | Meaning | Unit |
-|---|---|---|
-| K | bulk modulus of a cell or the lumen | Pa |
-| gamma | line tension of one side | N/m |
-| kappa | bending modulus | J |
-| K_L | perimeter spring constant | J |
-| k_r, k_a | repulsion and adhesion strength | N/m^3 |
-| zeta | damping coefficient | N s/m^2 |
-| rho | mass density | kg/m^3 |
-| E, h, nu, eta | matrix modulus, thickness, Poisson ratio, viscosity | Pa, m, -, Pa s |
-
-The damping coefficient does not carry over from the three dimensional deck. A node here
-carries a mass per metre of depth, so the ratio zeta / m, which sets the time scale, has to
-be matched to the three dimensional one before a run is compared with it.
-
-## Build and run
+**macOS**
 
 ```
+xcode-select --install
+brew install cmake
+```
+
+**Linux** (Debian or Ubuntu)
+
+```
+sudo apt install build-essential cmake
+```
+
+**Windows**
+
+Use WSL (Windows Subsystem for Linux), then follow the Linux lines inside it:
+
+```
+wsl --install
+```
+
+A native build with Visual Studio has not been tested.
+
+## Build
+
+The same on all three systems:
+
+```
+git clone https://github.com/therabinbajagain/simucell2d.git
+cd simucell2d
 mkdir -p build && cd build
 cmake ..
 make
-./simucell2d ../parameters/cyst12.xml
 ctest
 ```
 
-## Output
+`ctest` runs five checks of the forces against their energies. All should pass.
 
-The run folder holds one `result_<n>.vtk` per sample, each a set of line segments carrying
-the side label, the body number, the body kind and the edge stretch, plus
-`outlines.vtk.series`, which ParaView opens as the whole animation. Two tables follow the
-run: `simulation_statistics.csv`, one line per sample for the whole system, and
-`body_statistics.csv`, one line per body per sample.
+## Run
 
-## What is not in it yet
+From the `build` folder, give the program one parameter file:
 
-- Self contact. An outline can still pass through itself, as in the three dimensional code.
-- Cell division and fusion.
-- The coupling contact models, so only the spring model is available.
-- Growth and remodelling of the matrix rest state.
+```
+./simucell2d ../parameters/cyst12.xml
+```
+
+Or from the repository root, which also prints the wall time:
+
+```
+python3 scripts/run.py parameters/cyst12.xml
+```
+
+| Parameter file | What it shows |
+|---|---|
+| `cyst12.xml` | twelve cells around a lumen |
+| `cyst12_ecm.xml` | the same cyst inside a matrix shell |
+| `cyst12_ecm_nogap.xml` | matrix touching the cells, stress free at the start |
+| `pair_division.xml` | two cells growing and dividing |
+| `pair_fusion.xml` | two cells joining into one |
+| `slit_test.xml` | two facing sheets of cells around a flat lumen |
+| `deflate_selfcontact.xml` | a lumen folding onto itself |
+
+To change a run, copy a parameter file and edit the values. The names are those of the
+SimuCell3D parameter files.
+
+## Look at the result
+
+Results go to `simulation_results/<name>/`.
+
+| File | Content |
+|---|---|
+| `outlines.vtk.series` | open this in ParaView to play the whole run |
+| `result_<n>.vtk` | one snapshot: outlines with side label, body number, stretch and force |
+| `simulation_statistics.csv` | one line per sample for the whole system: areas, pressure, energies |
+| `body_statistics.csv` | one line per body per sample |
+
+For a quick picture without ParaView:
+
+```
+python3 scripts/plot_outlines.py simulation_results/cyst12/result_0.vtk --out cyst.png
+```
+
+## Units
+
+The model is a section of unit depth, so every force is a force per metre of depth and
+every energy an energy per metre of depth. Lengths are in metres, pressures in pascal,
+tensions in newton per metre.
+
+## Limits
+
+- A plane section has one curvature, not two. It gives trends and balances, not three
+  dimensional numbers.
+- The damping coefficient does not carry over from a SimuCell3D parameter file.
+- Contact model 3 (adhesion energy) has been tested on a pair of cells only.
