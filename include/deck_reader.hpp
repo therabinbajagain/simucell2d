@@ -130,6 +130,8 @@ namespace sc2d
                 p.geometry_n_cells = integer(in, "geometry_n_cells", p.geometry_n_cells);
                 p.geometry_lumen_radius = num(in, "geometry_lumen_radius", p.geometry_lumen_radius);
                 p.geometry_slit_half_length = num(in, "geometry_slit_half_length", p.geometry_slit_half_length);
+                p.geometry_seed_amplitude = num(in, "geometry_seed_amplitude", p.geometry_seed_amplitude);
+                p.geometry_seed_mode = integer(in, "geometry_seed_mode", p.geometry_seed_mode);
                 p.geometry_cell_height = num(in, "geometry_cell_height", p.geometry_cell_height);
                 p.geometry_ecm_gap = num(in, "geometry_ecm_gap", p.geometry_ecm_gap);
                 p.geometry_with_lumen = flag(in, "geometry_with_lumen", p.geometry_with_lumen);

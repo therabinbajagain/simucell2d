@@ -191,7 +191,15 @@ namespace sc2d
             if (p.initial_geometry == "lumen")
             {
                 if (lum == nullptr) throw std::runtime_error("the deck declares no lumen cell type");
-                out.push_back(make_body(lum, id++, circle(vec2(0.0, 0.0), p.geometry_lumen_radius, target_edge)));
+                std::vector<vec2> ring = circle(vec2(0.0, 0.0), p.geometry_lumen_radius, target_edge);
+                // An optional ripple r (1 + a cos(n phi)), the seed a buckling needs to start from
+                if (p.geometry_seed_amplitude != 0.0)
+                    for (vec2 &q : ring)
+                    {
+                        const double phi = std::atan2(q.y, q.x);
+                        q = q * (1.0 + p.geometry_seed_amplitude * std::cos(p.geometry_seed_mode * phi));
+                    }
+                out.push_back(make_body(lum, id++, ring));
             }
             else if (p.initial_geometry == "single")
             {

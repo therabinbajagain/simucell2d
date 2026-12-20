@@ -101,6 +101,8 @@ namespace sc2d
         int geometry_n_cells = 12;
         double geometry_lumen_radius = 5.0e-6;
         double geometry_slit_half_length = 1.0e-5; // half length of the straight part of a slit lumen [m]
+        double geometry_seed_amplitude = 0.0; // lumen geometry: relative size of a starting ripple, 0 = a circle
+        int geometry_seed_mode = 2;           // number of lobes of that ripple
         double geometry_cell_height = 5.0e-6;
         double geometry_ecm_gap = 1.0e-6;
         bool geometry_with_lumen = true;

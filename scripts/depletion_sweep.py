@@ -17,7 +17,13 @@ by shrinking as a circle. A circle resists a suction p with a tension p R, and t
 gives a tension (K_L / L0) (L / L0 - 1), so holding the perimeter to one percent at the
 highest suction a held outline reaches, about 5.5 kPa, needs
 K_L = p R L0 / 0.01 = 2e-4 J. At 5e-6 J the perimeter yielded by up to 22 percent and
-eight of the ten runs never deflated. The time step of each run is the smaller of the
+eight of the ten runs never deflated. A perfect circle also has nothing to buckle from but
+round off, which in a second attempt left seven of ten outlines round at many times their
+buckling pressure, so the outline starts with a two lobed ripple of one percent of the
+radius. At a depletion rate of 1.2e-6 m^2/s the suction at a given shape was 10 to 400
+times the buckling pressure and rose with the bending modulus, so the drag and not the
+bending carried it. The rate is ten times lower here and the three stiffest outlines,
+which cost the most steps, are left out. The time step of each run is the smaller of the
 reference step and a fifth of the stability limit 2 zeta / (kappa / l_min ** 3), so the
 stiffest runs stay stable without changing the damping.
 
@@ -40,16 +46,17 @@ L_MIN = 3.0e-7       # shortest edge the mesh keeps [m]
 K_BULK = 2.5e3       # bulk modulus of the lumen [Pa]
 K_PERIMETER = 2.0e-4 # spring that holds the perimeter [J]
 GAMMA = 0.0          # line tension of the lumen [N/m], zero by choice
-DEPLETION = -1.2e-6  # rate of change of the target area [m^2/s]
-DURATION = 1.5e-4    # simulated time [s]
-SAMPLING = 2.0e-6    # time between two samples [s]
+DEPLETION = -1.2e-7  # rate of change of the target area [m^2/s]
+DURATION = 1.5e-3    # simulated time [s]
+SAMPLING = 2.0e-5    # time between two samples [s]
 ZETA = 1.0e-2        # damping coefficient [N s/m^2]
 DT_REF = 1.0e-8      # reference time step [s]
+SEED = 0.01          # relative size of the two lobed ripple the outline starts with
 K_SELF = 1.0e10      # self contact strength [N/m^3]
 DELTA_SELF = 3.0e-7  # self contact cutoff [m]
 DP = 2.5e3           # pressure difference the bending is measured against [Pa]
 
-LAMBDA = [2.0, 3.0, 4.0, 5.5, 7.0, 8.5, 10.0, 13.0, 17.0, 22.0]
+LAMBDA = [2.0, 3.0, 4.0, 5.5, 7.0, 8.5, 10.0]
 
 
 def bending_modulus(lam):
@@ -81,6 +88,8 @@ def deck(lam):
     <output_mesh_folder_path>../simulation_results/depletion_sweep/{name}</output_mesh_folder_path>
     <initial_geometry>lumen</initial_geometry>
     <geometry_lumen_radius>{R0:g}</geometry_lumen_radius>
+    <geometry_seed_amplitude>{seed:g}</geometry_seed_amplitude>
+    <geometry_seed_mode>2</geometry_seed_mode>
     <geometry_with_lumen>1</geometry_with_lumen>
     <geometry_with_ecm>0</geometry_with_ecm>
     <fixed_face_types>1</fixed_face_types>
@@ -125,7 +134,7 @@ def deck(lam):
 </cell_types>
 """.format(name=name, R0=R0, zeta=ZETA, duration=DURATION, sampling=SAMPLING, dt=dt, lmin=L_MIN,
            kbulk=K_BULK, depletion=DEPLETION, kper=K_PERIMETER, kself=K_SELF, delta=DELTA_SELF,
-           gamma=GAMMA, kappa=kappa)
+           gamma=GAMMA, kappa=kappa, seed=SEED)
 
 
 parser = argparse.ArgumentParser()
